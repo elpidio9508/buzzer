@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, press, next, reset, cleanName } from '../docs/queue.js'
+import { initial, press, next, reset, cleanName, register } from '../docs/queue.js'
 
 test('normaliza el apodo y rechaza entradas inválidas', () => {
   assert.equal(cleanName('  Mari\u0301a  \t José '), 'María José')
@@ -20,8 +20,10 @@ test('conserva el orden de diez pulsaciones sin duplicados al pasar de turno', (
   }
   assert.equal(next(state), true)
   assert.equal(press(state, names[0], 1), false)
-  assert.deepEqual(state, { round: 1, order: names, cursor: 1 })
-  assert.deepEqual(initial(), { round: 1, order: [], cursor: 0 })
+  assert.deepEqual(state.order, names)
+  assert.equal(state.cursor, 1)
+  assert.ok(state.scores.every(entry => entry.points === 0))
+  assert.deepEqual(initial().order, [])
 })
 
 test('al agotarse la cola, quien pulse después recibe el turno', () => {
@@ -42,6 +44,31 @@ test('la siguiente pregunta permite repetir y descarta mensajes de otras rondas'
   reset(state)
   assert.equal(press(state, 'B', 1), false)
   assert.equal(press(state, 'C', 3), false)
-  assert.deepEqual(state, { round: 2, order: [], cursor: 0 })
+  assert.deepEqual(state, { ...initial(), round: 2, scores: [{ name: 'A', points: 0 }] })
   assert.equal(press(state, 'A', 2), true)
+})
+
+test('solo se puntúa el turno activo y el acierto cierra la pregunta', () => {
+  const state = initial()
+  assert.equal(next(state, 1), false)
+  const ana = register(state, 'Ana')
+  const eva = register(state, 'Eva')
+  press(state, 'ANA', 1)
+  press(state, 'Eva', 1)
+  assert.equal(next(state, -1), true)
+  assert.equal(ana.points, -1)
+  assert.equal(state.order[state.cursor], 'Eva')
+  assert.equal(next(state, 1), true)
+  assert.equal(next(state, 1), false)
+  assert.equal(next(state, -1), false)
+  assert.equal(press(state, 'Leo', 1), false)
+  assert.equal(eva.points, 1)
+  assert.deepEqual(state.results, [-1, 1])
+  reset(state)
+  assert.deepEqual(state.results, [])
+  assert.equal(press(state, 'Ana', 2), true)
+  assert.equal(next(state, 1), true)
+  assert.equal(ana.points, 0)
+  assert.equal(eva.points, 1)
+  assert.equal(state.scores.length, 2)
 })

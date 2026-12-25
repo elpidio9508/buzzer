@@ -1,5 +1,14 @@
 export function initial() {
-  return { round: 1, order: [], cursor: 0 }
+  return { round: 1, order: [], cursor: 0, scores: [], results: [], closed: false }
+}
+
+export function register(state, name) {
+  const key = name.toLocaleLowerCase('es')
+  const existing = state.scores.find(entry => entry.name.toLocaleLowerCase('es') === key)
+  if (existing) return existing
+  const entry = { name, points: 0 }
+  state.scores.push(entry)
+  return entry
 }
 
 export function cleanName(input) {
@@ -9,16 +18,22 @@ export function cleanName(input) {
 }
 
 export function press(state, name, round) {
-  if (round !== state.round) return false
-  const player = cleanName(name)
-  if (!player || state.order.includes(player)) return false
+  if (state.closed || round !== state.round) return false
+  const clean = cleanName(name)
+  if (!clean) return false
+  const player = register(state, clean).name
+  if (state.order.includes(player)) return false
   state.order.push(player)
   return true
 }
 
-export function next(state) {
-  if (state.cursor >= state.order.length) return false
-  state.cursor++
+export function next(state, points = 0) {
+  const name = state.order[state.cursor]
+  if (state.closed || !name || ![-1, 0, 1].includes(points)) return false
+  register(state, name).points += points
+  state.results[state.cursor] = points
+  if (points === 1) state.closed = true
+  else state.cursor++
   return true
 }
 
@@ -26,4 +41,6 @@ export function reset(state) {
   state.round++
   state.order = []
   state.cursor = 0
+  state.results = []
+  state.closed = false
 }

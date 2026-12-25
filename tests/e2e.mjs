@@ -31,6 +31,15 @@ async function expectQueue(page, order, current) {
   }, { order, current }, { timeout: 15_000 })
 }
 
+async function expectScores(page, scores) {
+  await page.waitForFunction(expected => {
+    const items = [...document.querySelectorAll('#scores li')]
+    return expected.every(([name, points]) =>
+      items.some(item => item.dataset.name === name && item.dataset.points === String(points))
+    )
+  }, scores, { timeout: 15_000 })
+}
+
 const ready = page => page.locator('#buzz:enabled').waitFor()
 const shot = (page, name) => page.screenshot({ path: `.tmp/${name}.png`, fullPage: true })
 
@@ -84,8 +93,37 @@ try {
   await Promise.all(all.map(page => expectQueue(page, [], -1)))
   await second.locator('#buzz').tap()
   await Promise.all(all.map(page => expectQueue(page, [order[1]], 0)))
-  assert.deepEqual(errors, [])
   console.log('Nueva pregunta sincronizada en las 11 sesiones')
+
+  const rebound = [order[1], order[0]]
+  await players[0].locator('#buzz').tap()
+  await expectQueue(host, rebound, 0)
+  await host.locator('#wrong').click()
+  await Promise.all(all.map(page => expectQueue(page, rebound, 1)))
+  await Promise.all(all.map(page => expectScores(page, [[order[1], -1], [order[0], 0]])))
+  console.log('Fallo desde cero y rebote al siguiente jugador')
+
+  const scores = [[order[1], -1], [order[0], 1]]
+  await host.locator('#correct').click()
+  await Promise.all(all.map(page => expectScores(page, scores)))
+  await Promise.all(all.map(page => page.locator('#queue li.current').waitFor({ state: 'detached' })))
+  await Promise.all(players.map(page => page.locator('#buzz:disabled').waitFor()))
+  await host.locator('#hostBuzz:disabled').waitFor()
+  await shot(host, 'scored')
+  console.log('Acierto y cierre de pregunta en las 11 sesiones')
+
+  await host.reload({ waitUntil: 'domcontentloaded' })
+  await invite.waitFor({ state: 'attached' })
+  assert.equal(await invite.evaluate(link => link.href), url)
+  await expectScores(host, scores)
+  await host.locator('#reset').click()
+  await Promise.all(players.map(ready))
+  await Promise.all(all.map(page => expectQueue(page, [], -1)))
+  await Promise.all(all.map(page => expectScores(page, scores)))
+  await host.locator('#hostBuzz').click()
+  await Promise.all(all.map(page => expectQueue(page, ['Presentador'], 0)))
+  assert.deepEqual(errors, [])
+  console.log('Marcador conservado tras recargar y reiniciar. Presentador en turno desde su ventana')
 } catch (error) {
   const pages = browser.contexts().flatMap(context => context.pages())
   await Promise.allSettled(pages.map(async (page, i) => {

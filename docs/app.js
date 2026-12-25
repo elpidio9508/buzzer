@@ -1,4 +1,4 @@
-import { initial, press, next, reset, cleanName } from './queue.js'
+import { initial, press, next, reset, cleanName, register } from './queue.js?v=2'
 
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -15,6 +15,8 @@ let name = ''
 let peer, link, retry, pending, lastSeen
 let ready = false
 const clients = new Map()
+const hostName = 'Presentador'
+let locked = false
 
 function status(text, connected = false) {
   $('status').textContent = text
@@ -43,34 +45,54 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', keepAwake)
 
+function row(player, values, style) {
+  const item = document.createElement('li')
+  item.dataset.name = player
+  item.className = style
+  for (const value of values) {
+    const span = document.createElement('span')
+    span.textContent = value
+    item.append(span)
+  }
+  return item
+}
+
 function render() {
-  const { order, cursor, round } = state
+  const { order, cursor, round, scores = [], results = [], closed } = state
   $('round').textContent = 'Pregunta ' + round
   $('total').textContent = order.length
   $('empty').hidden = !!order.length
-  $('next').disabled = cursor >= order.length
-  $('queue').replaceChildren(...order.map((player, index) => {
-    const item = document.createElement('li')
-    item.dataset.name = player
-    item.className = index === cursor ? 'current' : index < cursor ? 'past' : ''
-    const label = index === cursor ? 'Responde' : index < cursor ? 'Pasó' : 'En espera'
-    for (const value of [index + 1, player, label]) {
-      const span = document.createElement('span')
-      span.textContent = value
-      item.append(span)
-    }
+  $('board').hidden = !scores.length
+  const ranking = [...scores].sort((a, b) => b.points - a.points)
+  $('scores').replaceChildren(...ranking.map(({ name: player, points }, index) => {
+    const item = row(player, [index + 1, player, points], player === (hosting ? hostName : name) ? 'own' : '')
+    item.dataset.points = points
+    item.lastChild.className = points < 0 ? 'negative' : points > 0 ? 'positive' : ''
     return item
   }))
+  $('queue').replaceChildren(...order.map((player, index) => {
+    const [label, style] = results[index] === 1 ? ['Acertó +1', 'won'] :
+      results[index] === -1 ? ['Falló −1', 'lost'] :
+      index < cursor ? ['Pasó', 'past'] : closed ? ['Sin turno', 'past'] :
+      index === cursor ? ['Responde', 'current'] : ['En espera', '']
+    return row(player, [index + 1, player, label], style)
+  }))
   if (hosting) {
-    $('active').hidden = !order.length
-    $('active').textContent = order[cursor] ? 'Responde ' + order[cursor] : 'Sin turnos pendientes'
+    for (const id of ['next', 'correct', 'wrong']) {
+      $(id).disabled = locked || closed || !order[cursor]
+    }
+    $('hostBuzz').disabled = closed || order.includes(hostName)
+    $('active').textContent = closed ? order[cursor] + ' acertó (+1)' :
+      order[cursor] ? 'Responde ' + order[cursor] : 'Esperando pulsaciones…'
     return
   }
   const index = order.indexOf(name)
-  $('buzz').disabled = !ready || index >= 0 || !!pending
-  $('buzz').classList.toggle('mine', ready && index >= 0 && index === cursor)
-  $('buzz').textContent = !ready ? '…' : index >= 0 ? (index + 1) + '.º' : pending ? '…' : 'PULSA'
+  $('buzz').disabled = !ready || !!closed || index >= 0 || !!pending
+  $('buzz').classList.toggle('mine', ready && index === cursor)
+  $('buzz').textContent = !ready ? '…' : closed ? index === cursor ? '+1' : 'FIN' :
+    results[index] === -1 ? '−1' : index >= 0 ? (index + 1) + '.º' : pending ? '…' : 'PULSA'
   $('position').textContent = !ready ? 'Conectando con la sala…' :
+    closed ? order[cursor] + ' acertó la pregunta' : results[index] === -1 ? 'Has perdido un punto' :
     index < 0 ? pending ? 'Enviando…' : 'Pulsa cuando sepas la respuesta' :
     index === cursor ? '¡Es tu turno!' : index < cursor ? 'Tu turno ha pasado' :
     'Tu posición en la cola es la ' + (index + 1) + '.ª'
@@ -80,13 +102,13 @@ function broadcast() {
   sessionStorage.setItem(hostKey, JSON.stringify(state))
   render()
   for (const conn of clients.values()) {
-    if (conn.open) conn.send({ type: 'state', state })
+    if (conn.open) conn.send({ type: 'state', state, name: conn.player })
   }
 }
 
 function showPlayers() {
   const names = [...clients.values()].map(conn => conn.player)
-  $('online').textContent = names.length ? 'Conectados (' + names.length + ') · ' + names.join(', ') : 'Esperando jugadores…'
+  $('online').textContent = names.length ? 'Jugadores conectados · ' + names.length : 'Esperando jugadores…'
 }
 
 function accept(conn) {
@@ -103,17 +125,17 @@ function accept(conn) {
     const key = player.toLocaleLowerCase('es')
     if (!player || !conn.metadata?.token) return conn.close()
     const previous = clients.get(key)
-    if (previous && previous.metadata.token !== conn.metadata.token) {
+    if (key === hostName.toLowerCase() || (previous && previous.metadata.token !== conn.metadata.token)) {
       conn.send({ type: 'taken' })
       setTimeout(() => conn.close(), 800)
       return
     }
-    conn.player = state.order.find(n => n.toLocaleLowerCase('es') === key) || player
+    conn.player = register(state, player).name
     conn.idKey = key
     clients.set(key, conn)
     previous?.close()
     showPlayers()
-    conn.send({ type: 'state', state, name: conn.player })
+    broadcast()
     conn.on('data', msg => {
       if (clients.get(key) !== conn) return
       if (msg?.type === 'ping') conn.send({ type: 'pong' })
@@ -131,21 +153,34 @@ function showInvite() {
   qr.addData(url)
   qr.make()
   $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 8, alt: 'QR para unirse' })
-  $('copy').onclick = async () => {
+  $('invite').onclick = async event => {
+    event.preventDefault()
     try {
       await navigator.clipboard.writeText(url)
-      $('copy').textContent = '¡Copiado!'
-      setTimeout(() => $('copy').textContent = 'Copiar enlace', 1800)
+      $('invite').textContent = '¡Copiado!'
+      setTimeout(() => $('invite').textContent = 'Copiar enlace', 1800)
     } catch { window.prompt('Copia este enlace para los jugadores', url) }
   }
 }
 
 function startHost() {
-  state = JSON.parse(sessionStorage.getItem(hostKey))
+  state = { ...initial(), ...JSON.parse(sessionStorage.getItem(hostKey)) }
+  for (const player of state.order) register(state, player)
   $('room').textContent = code
   game()
   showPlayers()
-  $('next').onclick = () => { if (next(state)) broadcast() }
+  for (const [id, points] of [['correct', 1], ['wrong', -1], ['next', 0]]) {
+    $(id).onclick = () => {
+      if (locked || !next(state, points)) return
+      locked = true
+      broadcast()
+      // Un doble toque no debe puntuar al siguiente jugador.
+      setTimeout(() => { locked = false; render() }, 400)
+    }
+  }
+  const hostBuzz = () => { if (press(state, hostName, state.round)) broadcast() }
+  $('hostBuzz').onpointerdown = e => { if (e.button === 0) hostBuzz() }
+  $('hostBuzz').onclick = hostBuzz
   $('reset').onclick = () => { reset(state); broadcast() }
   connect()
 }

@@ -58,11 +58,23 @@ button:disabled { cursor: default; opacity: .46 }
 #qr svg { display: block; width: 100% }
 .label,#invite,.hint,#online,#position,#empty { color: var(--dim); font-size: 15px }
 #room { font-size: clamp(22px,3.2vw,35px); letter-spacing: .045em; display: block; font-variant-numeric: tabular-nums }
-#invite { font-size: 13px; text-underline-offset: 3px }
-#copy { margin-top: 12px; padding: 0 14px; min-height: 42px; border-radius: 11px; font-size: 14px; justify-content: center }
+#invite { margin-top: 8px; padding: 10px 12px; border-radius: 11px; font-size: 14px; display: block; color: var(--paper); text-decoration: none; background: #ffffff0d; text-align: center; border: 1px solid var(--line) }
 #online { margin: 18px 4px; overflow-wrap: anywhere }
 #active { color: var(--green); margin: 0 4px 14px; font-size: 22px; font-weight: 700; overflow-wrap: anywhere }
-.controls { display: grid; gap: 12px }
+.controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
+.controls button { min-height: 54px; padding: 0 14px; gap: 4px; font-size: 16px }
+.controls button span { font-size: 19px }
+#correct { background: var(--green); color: #0e2921 }
+#wrong { color: #ff9789; background: #442423; border-color: #ff60497a }
+#hostBuzz { margin-top: 14px; justify-content: center; min-height: 62px }
+#reset,#next { font-size: 14px }
+.boards { display: grid; gap: 16px; min-width: 0 }
+#scores li span:last-child { font-size: 18px; font-variant-numeric: tabular-nums; font-weight: 750 }
+#scores li.own { border: 1px solid #ffffff44 }
+.won,.positive { color: var(--green) }
+.lost,.negative { color: #ff9789 }
+#scores li { padding: 7px 12px }
+#host { position: sticky; top: 16px }
 .hint { margin: 18px auto; text-align: center; font-size: 14px }
 #player { padding: 25px 0 10px; gap: 36px }
 #buzz { width: min(72%,320px); justify-content: center; font-weight: 900; font-size: clamp(40px,6vw,66px); letter-spacing: -.04em; touch-action: none; -webkit-touch-callout: none }
@@ -80,6 +92,8 @@ li span:last-child { margin-left: auto; font-size: 13px; white-space: nowrap; fo
 .past { color: #9495a1 }
 #notice { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #402321; border: 1px solid #ff604980; border-radius: 16px; padding: 14px 20px; width: min(92%,460px); text-align: center; z-index: 3 }
 @media (max-width: 780px) {
+  #host { position: static }
+  .controls button { padding: 0 10px }
   header { height: 68px }
   .brand { font-size: 23px }
   .brand img { width: 30px; height: 30px }
