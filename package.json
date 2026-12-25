@@ -1,0 +1,16 @@
+{
+  "name": "buzzer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "e2e": "node tests/e2e.mjs"
+  },
+  "dependencies": {
+    "peerjs": "1.5.5",
+    "qrcode-generator": "2.0.4"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  }
+}

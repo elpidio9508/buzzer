@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101116">
+  <title>Buzzer · ¿Quién pulsa primero?</title>
+  <link rel="icon" href="bolt.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/peerjs.min.js"></script>
+  <script defer src="vendor/qrcode.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="bolt.svg" alt="" width="34" height="34">Buzzer</a>
+    <span class="status" id="status" role="status">Concurso en directo</span>
+  </header>
+  <main>
+    <section id="home">
+        <div class="art" aria-hidden="true">
+        <div class="rays"></div>
+        <div class="button3d"><svg viewBox="0 0 64 64"><path d="M37 2 9 37h19l-3 25 30-37H36z"/></svg></div>
+      </div>
+      <div class="welcome">
+        <h1 id="title">¿Quién pulsa <em>primero?</em></h1>
+        <form id="form">
+          <label id="codeLabel" for="code">Código de sala</label>
+          <input id="code" placeholder="Ej. K7M2XR" required maxlength="6" minlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <label id="nameLabel" for="name" hidden>Tu nombre</label>
+          <input id="name" placeholder="Escribe tu nombre" maxlength="20" autocomplete="nickname" hidden>
+          <button class="primary" id="join">Entrar en la sala <span>→</span></button>
+        </form>
+        <div id="hostOption">
+          <div class="divider">¿Presentas el concurso?</div>
+          <button id="create">Crear sala <span>＋</span></button>
+        </div>
+      </div>
+    </section>
+    <section id="game" hidden>
+      <div class="gamebar">
+        <strong id="role"></strong>
+        <span id="round"></span>
+      </div>
+      <div class="layout">
+        <div id="host" hidden>
+          <div class="card sharing">
+            <div id="qr"></div>
+            <div>
+              <p class="label">Código de sala</p>
+              <strong id="room"></strong>
+              <a id="invite" target="_blank" rel="noopener">Enlace para jugadores ↗</a>
+              <button id="copy">Copiar enlace</button>
+            </div>
+          </div>
+          <p id="online"></p>
+          <p id="active" aria-live="polite" hidden></p>
+          <div class="controls">
+            <button id="next" class="primary" disabled>Siguiente <span>→</span></button>
+            <button id="reset">Nueva pregunta <span>↻</span></button>
+          </div>
+          <p class="hint">Mantén esta pantalla abierta durante el concurso.</p>
+        </div>
+        <div id="player" hidden>
+          <button id="buzz" class="button3d" disabled>PULSA</button>
+          <p id="position" role="status"></p>
+        </div>
+        <div class="card list" aria-live="polite">
+          <div class="listTitle"><h2>Orden de turno</h2><span id="total">0</span></div>
+          <div id="empty">Esperando la primera pulsación…</div>
+          <ol id="queue"></ol>
+        </div>
+      </div>
+    </section>
+    <p id="notice" role="alert" hidden></p>
+  </main>
+</body>
+</html>
