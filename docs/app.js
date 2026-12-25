@@ -1,4 +1,6 @@
 import { initial, press, next, reset, cleanName, register, setHostName } from './queue.js?v=3'
+import { lobby, assignTeams, act } from './concurso.js'
+import { bindPanel, drawPanel } from './panel.js'
 
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -17,6 +19,7 @@ let ready = false
 const clients = new Map()
 const preferredName = 'buzzer:presenterName'
 let locked = false
+let cards
 
 function status(text, connected = false) {
   $('status').textContent = text
@@ -59,6 +62,13 @@ function row(player, values, style) {
 }
 
 function render() {
+  $('classic').hidden = !!state.show
+  $('show').hidden = !state.show
+  if (state.show) {
+    $('room').textContent = code
+    drawPanel(state, hosting ? state.hostName : name, hosting, hosting || ready)
+    return
+  }
   const { order, cursor, round, scores = [], results = [], closed, hostName, online = [] } = state
   $('rosterBox').hidden = !online.length
   $('online').textContent = online.length
@@ -118,14 +128,39 @@ function render() {
     'Tu posición en la cola es la ' + (index + 1) + '.ª'
 }
 
+function sendState(conn) {
+  // Las soluciones de las rondas se quedan en la pestaña que organiza la partida.
+  const { deck, ...visible } = state
+  if (conn.open) conn.send({ type: 'state', state: visible, name: conn.player })
+}
+
 function broadcast() {
   state.online = [state.hostName, ...Array.from(clients.values(), conn => conn.player)]
+  if (state.show) assignTeams(state)
   sessionStorage.setItem(hostKey, JSON.stringify(state))
   render()
-  for (const conn of clients.values()) {
-    if (conn.open) conn.send({ type: 'state', state, name: conn.player })
-  }
+  for (const conn of clients.values()) sendState(conn)
 }
+
+bindPanel(async (kind, value) => {
+  if (!state.show) return
+  const action = { type: 'show', kind, value, step: state.show.step }
+  if (hosting) {
+    if (kind === 'begin' && !cards) {
+      try {
+        cards = (await import('./preguntas.js')).preguntas
+        notice()
+      } catch {
+        return notice('No se pudieron cargar las preguntas. Comprueba tu conexión y vuelve a empezar.')
+      }
+    }
+    if (act(state, state.hostName, action, cards)) broadcast()
+  } else if (ready && link?.open) {
+    link.send(action)
+    if (kind === 'buzz') $('race').disabled = true
+    if (kind === 'guess') $('sendGuess').disabled = true
+  }
+})
 
 function accept(conn) {
   const remove = () => {
@@ -153,10 +188,15 @@ function accept(conn) {
     broadcast()
     conn.on('data', msg => {
       if (clients.get(key) !== conn) return
-      if (msg?.type === 'ping') conn.send({ type: 'pong' })
+      if (msg?.type === 'ping') return conn.send({ type: 'pong' })
+      if (state.show) {
+        if (msg?.type === 'show' && act(state, conn.player, msg)) broadcast()
+        else sendState(conn)
+        return
+      }
       if (msg?.type !== 'buzz') return
       if (press(state, conn.player, msg.round)) broadcast()
-      else conn.send({ type: 'state', state })
+      else sendState(conn)
     })
   })
 }
@@ -195,10 +235,12 @@ function startHost() {
   $('editHost').onsubmit = event => {
     event.preventDefault()
     const value = cleanName($('hostName').value)
+    const previous = state.hostName
     if (!setHostName(state, value)) {
       $('nameError').textContent = value ? 'Ya hay un jugador con ese nombre.' : 'Escribe tu nombre.'
       return
     }
+    if (state.show?.active === previous) state.show.active = value
     localStorage.setItem(preferredName, value)
     $('nameDialog').close()
     broadcast()
@@ -326,6 +368,7 @@ $('hostOption').onsubmit = event => {
   event.preventDefault()
   const chosen = cleanName($('createName').value)
   setHostName(state, chosen || 'Presentador')
+  if (event.submitter === $('createShow')) state.show = lobby()
   localStorage.setItem(preferredName, chosen)
   const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => alphabet[b % alphabet.length]).join('')
   sessionStorage.setItem('host:' + id, JSON.stringify(state))
@@ -344,6 +387,15 @@ $('form').onsubmit = e => {
   }
 }
 
+if (!isRoom && params.get('modo') === 'mayoria') {
+  $('title').textContent = 'La Mayoría'
+  $('create').remove()
+  $('hostOption').style.marginBottom = '26px'
+  $('form').before($('hostOption'))
+  $('hostOption').querySelector('.divider').textContent = 'Cinco rondas con tu buzzer'
+  $('createShow').querySelector('strong').textContent = 'Crear partida'
+  $('createShow').querySelector('small').textContent = 'Dos equipos · Preguntas familiares'
+}
 if (hosting) startHost()
 else if (isRoom) {
   $('title').textContent = 'Sala ' + code

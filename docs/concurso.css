@@ -1,0 +1,61 @@
+.show-start {
+  display: grid; grid-template-columns: 1fr auto; text-align: left;
+  margin-top: 12px; padding: 12px 20px; color: #201830;
+  background: linear-gradient(110deg,#ffdb77,#ffc587);
+}
+.show-start strong { font-size: 20px; font-weight: 850; letter-spacing: -.04em }
+.show-start small { grid-column: 1; font-weight: 550; font-size: 14px }
+.show-start span { grid-area: 1/2/3/3 }
+#game:has(#show:not([hidden])) { max-width: 720px }
+#game:has(#show:not([hidden])) .gamebar { margin: 14px 0 }
+#show { --gold: #ffda7d; text-align: center; padding-bottom: 32px }
+#show button:not(.button3d) { justify-content: center; min-height: 48px }
+#show button.primary { background: var(--gold); color: #211b14 }
+.show-title { color: var(--gold); font-size: clamp(26px,4vw,36px); letter-spacing: -.055em; font-weight: 900; line-height: 1.1; margin: 10px 0 18px }
+.show-title span { font-size: .68em; vertical-align: 12%; padding: 0 .25em }
+.teams, #slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.team { display: grid; grid-template-columns: 1fr auto; text-align: left; align-items: center; padding: 12px 18px; border-radius: 18px; background: var(--tint); color: var(--ink); border: 1px solid transparent }
+.coral { --ink: #ff9680; --tint: #352020 }
+.mint { --ink: #81ecc2; --tint: #142f29 }
+.team.playing { border-color: var(--ink) }
+.team strong { font-size: 18px }
+.team b { font-size: 26px; font-weight: 850; line-height: 1.2 }
+.team p { grid-column: 1/-1; margin-top: 4px; font-size: 14px; color: var(--paper); overflow-wrap: anywhere }
+.rules { margin: 16px 0; text-align: left }
+.rules p { margin: 9px 0; line-height: 1.48; color: #d3d3de }
+.rules small { color: var(--gold) }
+#begin { margin-top: 10px }
+#shareShow .sharing { text-align: left; max-width: 460px; margin: 16px auto }
+#question { margin: 18px auto 12px; font-size: clamp(22px,3.8vw,32px); line-height: 1.15; text-wrap: balance }
+.bank { display: flex; align-items: center; justify-content: space-between; font-size: 15px; padding: 5px 2px 12px; color: #cbcad5 }
+.bank b { font-size: 19px; color: var(--gold); margin-left: 4px }
+#strikes { color: #ff8c76; font-weight: 850; letter-spacing: .05em }
+#slots>div { display: flex; justify-content: space-between; align-items: center; gap: 6px; border-radius: 12px; font-weight: 730; text-align: left; padding: 10px 14px; min-height: 54px; line-height: 1.15; overflow-wrap: anywhere }
+#slots .mystery { justify-content: center; color: #b7adcf; background: linear-gradient(135deg,#30293f,#231f31); border: 1px solid #ffffff0e }
+#slots .mystery span { width: 28px; line-height: 26px; text-align: center; border-radius: 50%; border: 1px solid #ffffff2e; font-size: 14px }
+.found { background: #fae7bc; color: #241e19 }
+.missed { color: #bab9c2; background: #25262e }
+#slots b { font-size: 1.12em; flex: none }
+#message { margin: 16px 0; font-size: 17px; font-weight: 650; color: var(--gold); overflow-wrap: anywhere; text-wrap: balance }
+#race { width: min(65%,29svh,260px); margin: 28px auto 10px; font-size: clamp(30px,5.5svh,48px) }
+#answer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px }
+#guess { margin: 0; min-height: 52px; padding: 0 13px }
+#pass { margin-top: 14px; color: var(--dim); background: transparent; font-size: 15px }
+#final { color: var(--gold); font-size: clamp(31px,6vw,48px); font-weight: 900; margin-top: 20px; letter-spacing: -.04em }
+@media (max-width:780px) {
+  body:has(#show:not([hidden])) header { height: 53px }
+  #game:has(#show:not([hidden])) .gamebar { margin: 8px 0 }
+  #game:has(#show:not([hidden])) #role { font-size: 19px }
+  #game:has(#show:not([hidden])) .identity { display: flex; align-items: center; gap: 8px }
+  .show-title { margin: 6px 0 12px }
+  #show { max-width: 500px; margin: auto }
+  .team { padding: 9px 12px; border-radius: 14px }
+  .team strong { font-size: 16px }
+  .team b { font-size: 22px }
+  .team p { font-size: 13px }
+  .bank { font-size: 13px }
+  #slots { gap: 7px }
+  #slots>div { padding: 7px 10px; min-height: 46px; font-size: 14px }
+  #message { font-size: 15px }
+  .rules p { font-size: 15px }
+}
