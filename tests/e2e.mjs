@@ -52,6 +52,11 @@ try {
   const url = await invite.evaluate(link => link.href)
   assert.match(await host.locator('#role').innerText(), /María/)
   await shot(host, 'host')
+  await host.setViewportSize({ width: 375, height: 812 })
+  const rect = await host.locator('#hostBuzz').boundingBox()
+  assert.ok(rect.width >= 240 && rect.height >= 240 && rect.y + rect.height < 812)
+  await shot(host, 'host-ready')
+  await host.setViewportSize({ width: 1280, height: 800 })
   console.log('Sala creada')
   const players = await Promise.all(names.map(async name => {
     const page = await openPage(name, url, mobile)

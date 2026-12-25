@@ -56,12 +56,11 @@ button:disabled { cursor: default; opacity: .46 }
 #nameDialog::backdrop { background: #000a }
 #nameDialog button { justify-content: center }
 #nameError:not(:empty) { color: #ff9789; margin-bottom: 14px }
-#hostBuzz { overflow-wrap: anywhere }
 #scores li.presenter span:nth-child(2)::after { content: 'Presentador'; display: block; font-size: 12px; font-weight: 500; color: var(--dim) }
 #round,#total { background: #27282f; border-radius: 24px; font-size: 14px; font-weight: 650; padding: 6px 14px; white-space: nowrap }
 .layout { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 26px; align-items: start }
 .card { background: #191a20; border: 1px solid var(--line); border-radius: 24px; padding: 24px }
-.sharing { gap: 7%; justify-content: center }
+.sharing { gap: 7%; justify-content: center; margin-top: 20px }
 #qr { width: 43%; flex-shrink: 0; border-radius: 12px; background: white; overflow: hidden }
 #qr svg { display: block; width: 100% }
 .label,#invite,.hint,#online,#position,#empty { color: var(--dim); font-size: 15px }
@@ -71,13 +70,13 @@ button:disabled { cursor: default; opacity: .46 }
 #roster { display: flex; flex-wrap: wrap; gap: 7px; padding: 0; margin: 14px 0 0 }
 #roster li { margin: 0; padding: 6px 11px; font-size: 14px; background: #ffffff0c; overflow-wrap: anywhere }
 #roster li.presenter { color: var(--green); background: #81ecc214 }
-#active { color: var(--green); margin: 16px 4px 14px; font-size: 22px; font-weight: 700; overflow-wrap: anywhere }
+#active { color: var(--green); margin: 20px 4px 14px; font-size: 22px; font-weight: 700; overflow-wrap: anywhere; text-align: center }
 .controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px }
 .controls button { min-height: 54px; padding: 0 14px; gap: 4px; font-size: 16px }
 .controls button span { font-size: 19px }
 #correct { background: var(--green); color: #0e2921 }
 #wrong { color: #ff9789; background: #442423; border-color: #ff60497a }
-#hostBuzz { margin-top: 14px; justify-content: center; min-height: 62px }
+#hostBuzz { margin: 20px auto 0 }
 #reset,#next { font-size: 14px }
 .boards { display: grid; gap: 16px; min-width: 0 }
 #scores li span:last-child { font-size: 18px; font-variant-numeric: tabular-nums; font-weight: 750 }
@@ -88,9 +87,9 @@ button:disabled { cursor: default; opacity: .46 }
 #host { position: sticky; top: 16px }
 .hint { margin: 18px auto; text-align: center; font-size: 14px }
 #player { padding: 25px 0 10px; gap: 36px }
-#buzz { width: min(72%,320px); justify-content: center; font-weight: 900; font-size: clamp(40px,6vw,66px); letter-spacing: -.04em; touch-action: none; -webkit-touch-callout: none }
-#buzz:disabled { opacity: 1; background: #353640; box-shadow: inset 0 3px 4px #ffffff30,0 9px 0 #22232a }
-#buzz.mine { color: #101116; background: var(--green); box-shadow: 0 9px 0 #329b7c,0 0 45px #81ecc226 }
+button.button3d { width: min(72%,320px); justify-content: center; font-weight: 900; font-size: clamp(40px,6vw,66px); letter-spacing: -.04em; touch-action: none; -webkit-touch-callout: none }
+button.button3d:disabled { opacity: 1; background: #353640; box-shadow: inset 0 3px 4px #ffffff30,0 9px 0 #22232a }
+button.button3d.mine { color: #101116; background: var(--green); box-shadow: 0 9px 0 #329b7c,0 0 45px #81ecc226 }
 #position { font-size: 17px; font-weight: 550; text-align: center }
 h2 { font-size: 22px; letter-spacing: -.04em }
 #empty { text-align: center; padding: 50px 0 36px }

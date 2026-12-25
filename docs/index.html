@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#101116">
   <title>Buzzer · ¿Quién pulsa primero?</title>
   <link rel="icon" href="bolt.svg">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script defer src="vendor/peerjs.min.js"></script>
   <script defer src="vendor/qrcode.js"></script>
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </head>
 <body>
   <header>
@@ -60,6 +60,14 @@
       </dialog>
       <div class="layout">
         <div id="host" hidden>
+          <button id="hostBuzz" class="button3d">PULSA</button>
+          <p id="active" aria-live="polite"></p>
+          <div class="controls">
+            <button id="correct" disabled>Acertó <span>+1</span></button>
+            <button id="wrong" disabled>Falló <span>−1</span></button>
+            <button id="next" disabled>Pasar sin puntuar <span>→</span></button>
+            <button id="reset">Reiniciar buzzer <span>↻</span></button>
+          </div>
           <div class="card sharing">
             <div id="qr"></div>
             <div>
@@ -68,14 +76,6 @@
               <a id="invite">Copiar enlace</a>
             </div>
           </div>
-          <p id="active" aria-live="polite"></p>
-          <div class="controls">
-            <button id="correct" disabled>Acertó <span>+1</span></button>
-            <button id="wrong" disabled>Falló <span>−1</span></button>
-            <button id="next" disabled>Pasar sin puntuar <span>→</span></button>
-            <button id="reset">Reiniciar buzzer <span>↻</span></button>
-          </div>
-          <button id="hostBuzz" class="primary">Pulsar como presentador</button>
           <p class="hint">Mantén esta pantalla abierta durante el concurso.</p>
         </div>
         <div id="player" hidden>

@@ -93,11 +93,15 @@ function render() {
   }))
   if (hosting) {
     $('role').textContent = hostName
-    $('hostBuzz').textContent = 'Pulsar como ' + hostName
+    const position = order.indexOf(hostName)
+    $('hostBuzz').setAttribute('aria-label', 'Pulsar como ' + hostName)
+    $('hostBuzz').classList.toggle('mine', position === cursor)
+    $('hostBuzz').textContent = closed ? position === cursor ? '+1' : 'FIN' :
+      results[position] === -1 ? '−1' : position >= 0 ? (position + 1) + '.º' : 'PULSA'
     for (const id of ['next', 'correct', 'wrong']) {
       $(id).disabled = locked || closed || !order[cursor]
     }
-    $('hostBuzz').disabled = closed || order.includes(hostName)
+    $('hostBuzz').disabled = closed || position >= 0
     $('active').textContent = closed ? order[cursor] + ' acertó (+1)' :
       order[cursor] ? 'Responde ' + order[cursor] : 'Esperando pulsaciones…'
     return
