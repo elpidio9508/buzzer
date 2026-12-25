@@ -1,8 +1,10 @@
-import { canBuzz, members, rounds, teamOf, teams, turnTeam } from './concurso.js'
+import { canBuzz, members, rounds, teamOf, teams, turnTeam, categories } from './concurso.js?v=2'
 
 const $ = id => document.getElementById(id)
 
 export function bindPanel(send) {
+  for (const [value, label] of Object.entries(categories)) $('pack').add(new Option(label, value))
+  $('pack').onchange = () => send('pack', $('pack').value)
   for (const [id, kind] of Object.entries({
     switchTeam: 'switch', begin: 'begin', pass: 'pass', advance: 'advance', again: 'again'
   })) $(id).onclick = () => send(kind)
@@ -38,6 +40,15 @@ export function drawPanel(state, player, host, connected) {
     $('members' + t).textContent = players.map(p => p === player ? p + ' (tú)' : p).join(' · ') || 'Sin jugadores'
   }
   if (lobby) {
+    const pack = game.pack || 'familiar'
+    $('pack').value = pack
+    $('pack').disabled = !host
+    $('packInfo').textContent = ({
+      mixto: 'Tres encuestas reales y dos preguntas de humor con puntos simulados.',
+      encuestas: 'Resultados publicados. Al cerrar cada ronda veréis la fuente y los porcentajes.',
+      fiesta: 'Citas, meteduras de pata y sobremesas incómodas. Puntos simulados.',
+      familiar: 'Preguntas para todas las edades. Puntos simulados.'
+    })[pack]
     const valid = members(state, 0).length && members(state, 1).length
     $('switchTeam').textContent = 'Cambiar a ' + teams[1 - mine]
     $('switchTeam').disabled = !connected
@@ -54,6 +65,16 @@ export function drawPanel(state, player, host, connected) {
     $('final').textContent = a === b ? '¡Empate!' : '¡Gana ' + teams[Number(b > a)] + '!'
   }
   $('question').textContent = game.question
+  $('origin').textContent = game.survey ? 'Encuesta real · Puntos adaptados' : 'Puntos simulados'
+  $('source').hidden = !ended || !game.source
+  if (ended && game.source) {
+    $('sourceLink').textContent = 'Ver encuesta · ' + game.source.entidad + ' ↗'
+    $('sourceLink').href = game.source.url
+    $('method').textContent = game.source.detalle
+  } else {
+    $('sourceLink').removeAttribute('href')
+    $('sourceLink').textContent = $('method').textContent = ''
+  }
   $('pot').textContent = game.pot
   $('control').textContent = ended ? 'Fin de ronda' : active === null ? 'Duelo' :
     (game.stage === 'steal' ? 'Robo · ' : 'Turno · ') + teams[active]
@@ -64,6 +85,11 @@ export function drawPanel(state, player, host, connected) {
     card.className = slot ? slot.missed ? 'missed' : 'found' : 'mystery'
     const label = document.createElement('span')
     label.textContent = slot?.title ?? index + 1
+    if (slot?.percent != null) {
+      const percent = document.createElement('small')
+      percent.textContent = slot.percent.toLocaleString('es-ES') + ' %'
+      label.append(percent)
+    }
     card.append(label)
     if (slot) {
       const points = document.createElement('b')

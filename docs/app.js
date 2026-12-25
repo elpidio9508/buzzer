@@ -1,6 +1,6 @@
 import { initial, press, next, reset, cleanName, register, setHostName } from './queue.js?v=3'
-import { lobby, assignTeams, act } from './concurso.js'
-import { bindPanel, drawPanel } from './panel.js'
+import { lobby, assignTeams, act, categories } from './concurso.js?v=2'
+import { bindPanel, drawPanel } from './panel.js?v=2'
 
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -19,7 +19,7 @@ let ready = false
 const clients = new Map()
 const preferredName = 'buzzer:presenterName'
 let locked = false
-let cards
+let deal
 
 function status(text, connected = false) {
   $('status').textContent = text
@@ -130,7 +130,7 @@ function render() {
 
 function sendState(conn) {
   // Las soluciones de las rondas se quedan en la pestaña que organiza la partida.
-  const { deck, ...visible } = state
+  const { deck, history, ...visible } = state
   if (conn.open) conn.send({ type: 'state', state: visible, name: conn.player })
 }
 
@@ -146,15 +146,15 @@ bindPanel(async (kind, value) => {
   if (!state.show) return
   const action = { type: 'show', kind, value, step: state.show.step }
   if (hosting) {
-    if (kind === 'begin' && !cards) {
+    if (kind === 'begin' && !deal) {
       try {
-        cards = (await import('./preguntas.js')).preguntas
+        deal = (await import('./mazos.js')).deal
         notice()
       } catch {
         return notice('No se pudieron cargar las preguntas. Comprueba tu conexión y vuelve a empezar.')
       }
     }
-    if (act(state, state.hostName, action, cards)) broadcast()
+    if (act(state, state.hostName, action, deal)) broadcast()
   } else if (ready && link?.open) {
     link.send(action)
     if (kind === 'buzz') $('race').disabled = true
@@ -368,7 +368,11 @@ $('hostOption').onsubmit = event => {
   event.preventDefault()
   const chosen = cleanName($('createName').value)
   setHostName(state, chosen || 'Presentador')
-  if (event.submitter === $('createShow')) state.show = lobby()
+  if (event.submitter === $('createShow')) {
+    state.show = lobby()
+    const pack = params.get('mazo')
+    if (Object.hasOwn(categories, pack)) state.show.pack = pack
+  }
   localStorage.setItem(preferredName, chosen)
   const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => alphabet[b % alphabet.length]).join('')
   sessionStorage.setItem('host:' + id, JSON.stringify(state))
@@ -394,7 +398,7 @@ if (!isRoom && params.get('modo') === 'mayoria') {
   $('form').before($('hostOption'))
   $('hostOption').querySelector('.divider').textContent = 'Cinco rondas con tu buzzer'
   $('createShow').querySelector('strong').textContent = 'Crear partida'
-  $('createShow').querySelector('small').textContent = 'Dos equipos · Preguntas familiares'
+  $('createShow').querySelector('small').textContent = 'Dos equipos · Humor y encuestas'
 }
 if (hosting) startHost()
 else if (isRoom) {

@@ -1,20 +1,28 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { act, assignTeams, lobby, normalizeAnswer } from '../docs/concurso.js'
-import { preguntas } from '../docs/preguntas.js'
+import { mazos, deal } from '../docs/mazos.js'
+const preguntas = [...mazos.familiar, ...mazos.mixto]
 
 function room() {
   const online = ['Ana', 'Bea', 'Leo']
   const state = { hostName: 'Ana', online, scores: online.map(name => ({ name })), show: lobby() }
   assignTeams(state)
-  const play = (player, kind, value) => act(state, player, { kind, value, step: state.show.step }, preguntas)
+  const play = (player, kind, value) => act(state, player, { kind, value, step: state.show.step }, deal)
   return { state, play }
 }
 
-test('paneles con seis respuestas distintas, sin variantes ambiguas y 100 puntos', () => {
-  assert.equal(new Set(preguntas.map(q => q.pregunta)).size, 20)
-  for (const { respuestas } of preguntas) {
-    assert.equal(respuestas.length, 6)
+test('paneles sin variantes ambiguas, con 100 puntos y fuentes para cada encuesta', () => {
+  assert.equal(new Set(preguntas.map(q => q.pregunta)).size, 71)
+  for (const { respuestas, fuente, percentages } of preguntas) {
+    assert.ok([5, 6].includes(respuestas.length))
+    assert.ok(respuestas.every(([, n]) => Number.isInteger(n) && n > 0))
+    if (fuente) {
+      assert.equal(new URL(fuente.url).protocol, 'https:')
+      assert.ok(fuente.entidad && fuente.detalle)
+      assert.equal(percentages.length, respuestas.length)
+      assert.ok(percentages.every(p => p > 0 && p <= 100))
+    }
     assert.equal(respuestas.reduce((sum, a) => sum + a[1], 0), 100)
     const seen = new Map()
     for (const [title, , ...aliases] of respuestas) {
@@ -27,6 +35,26 @@ test('paneles con seis respuestas distintas, sin variantes ambiguas y 100 puntos
     }
   }
   assert.equal(normalizeAnswer(' ¡El Jamón! '), 'jamon')
+})
+
+test('solo el presentador puede elegir, no hay repeticiones hasta agotar cada categoría', () => {
+  const { state, play } = room()
+  assert.equal(play('Bea', 'pack', 'encuestas'), false)
+  assert.equal(play('Ana', 'pack', 'otro'), false)
+  assert.ok(play('Ana', 'pack', 'encuestas'))
+  assert.ok(play('Ana', 'begin'))
+  assert.ok(state.deck.every(q => q.fuente))
+  assert.equal(play('Ana', 'pack', 'fiesta'), false)
+  for (const [pack, cards] of Object.entries(mazos)) {
+    const history = []
+    const sequence = Array.from({ length: 10 }, () => deal(pack, history, 5))
+    for (const hand of sequence) {
+      assert.equal(new Set(hand).size, 5)
+      assert.ok(hand.every(q => cards.includes(q)))
+      if (pack === 'mixto') assert.equal(hand.filter(q => q.fuente).length, 3)
+    }
+    if (pack !== 'mixto') assert.equal(new Set(sequence.flat().slice(0, cards.length)).size, cards.length)
+  }
 })
 
 test('equipos, permisos, pulsaciones simultáneas y robo fallido', () => {

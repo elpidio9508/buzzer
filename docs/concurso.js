@@ -1,8 +1,14 @@
 export const teams = ['Coral', 'Menta']
 export const rounds = 5
+export const categories = {
+  mixto: 'Sobremesa · 3 encuestas y 2 de fiesta',
+  encuestas: 'Solo encuestas reales',
+  fiesta: 'Fiesta · Humor incómodo',
+  familiar: 'Familiar · Para todos'
+}
 
 export function lobby() {
-  return { stage: 'lobby', step: 0, number: 0, totals: [0, 0], owner: null, active: null }
+  return { stage: 'lobby', pack: 'mixto', step: 0, number: 0, totals: [0, 0], owner: null, active: null }
 }
 
 export function teamOf(state, player) {
@@ -35,6 +41,7 @@ function nextQuestion(state) {
   const card = state.deck[game.number++]
   Object.assign(game, {
     stage: 'play', question: card.pregunta, slots: card.respuestas.map(() => null),
+    survey: !!card.fuente, source: null,
     pot: 0, strikes: 0, owner: null, active: null, message: '¡Pulsa primero para que empiece tu equipo!'
   })
 }
@@ -50,8 +57,12 @@ function settle(state, winner) {
   game.totals[winner] += game.pot
   game.message = teams[winner] + (game.stage === 'steal' && winner !== game.owner ? ' roba ' : ' se lleva ') + game.pot + ' puntos'
   game.stage = game.number === rounds ? 'final' : 'done'
-  const answers = state.deck[game.number - 1].respuestas
-  game.slots = game.slots.map((slot, i) => slot || { title: answers[i][0], points: answers[i][1], missed: true })
+  const card = state.deck[game.number - 1]
+  game.source = card.fuente || null
+  game.slots = game.slots.map((slot, i) => ({
+    ...(slot || { title: card.respuestas[i][0], points: card.respuestas[i][1], missed: true }),
+    percent: card.percentages?.[i] ?? null
+  }))
 }
 
 function resolve(state, input) {
@@ -80,11 +91,15 @@ function resolve(state, input) {
 }
 
 // El anfitrión decide en orden de llegada. Cada acción pertenece a un único turno.
-export function act(state, player, action, cards) {
+export function act(state, player, action, deal) {
   const game = state.show
   if (!game || action.step !== game.step || !state.online.includes(player)) return false
   const host = player === state.hostName
   switch (action.kind) {
+    case 'pack':
+      if (!host || game.stage !== 'lobby' || !Object.hasOwn(categories, action.value)) return false
+      game.pack = action.value
+      return true
     case 'switch': {
       if (game.stage !== 'lobby') return false
       const entry = state.scores.find(p => p.name === player)
@@ -93,8 +108,7 @@ export function act(state, player, action, cards) {
     }
     case 'begin': {
       if (!host || game.stage !== 'lobby' || !members(state, 0).length || !members(state, 1).length) return false
-      const pool = cards.slice()
-      state.deck = Array.from({ length: rounds }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
+      state.deck = deal(game.pack || 'familiar', state.history ??= [], rounds)
       nextQuestion(state)
       break
     }
@@ -119,7 +133,7 @@ export function act(state, player, action, cards) {
       break
     case 'again':
       if (!host || game.stage !== 'final') return false
-      state.show = { ...lobby(), step: game.step + 1 }
+      state.show = { ...lobby(), pack: game.pack || 'familiar', step: game.step + 1 }
       delete state.deck
       return true
     default: return false

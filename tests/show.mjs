@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import { preguntas } from '../docs/preguntas.js'
+import { mazos } from '../docs/mazos.js'
+const preguntas = [...mazos.familiar, ...mazos.mixto]
+const pack = process.argv[3] || 'mixto'
 
 const baseURL = process.argv[2]
 assert.ok(baseURL, 'Uso: node tests/show.mjs <baseURL>')
@@ -45,7 +47,7 @@ async function answer(page, text) {
 }
 
 try {
-  const ana = await mobile(new URL('?modo=mayoria', baseURL).href, 'Ana')
+  const ana = await mobile(new URL('?modo=mayoria&mazo=' + pack, baseURL).href, 'Ana')
   await shot(ana, 'home')
   await ana.locator('#createName').fill('Ana')
   await ana.locator('#createShow').tap()
@@ -55,10 +57,17 @@ try {
   await bea.locator('#name').fill('Bea')
   await bea.locator('#join').tap()
   await ana.locator('#begin:enabled').waitFor()
+  assert.equal(await ana.locator('#pack').inputValue(), pack)
+  assert.ok(await bea.locator('#pack').isDisabled())
+  await ana.selectOption('#pack', 'familiar')
+  await bea.waitForFunction(() => document.getElementById('pack').value === 'familiar')
+  await ana.selectOption('#pack', pack)
+  await bea.waitForFunction(p => document.getElementById('pack').value === p, pack)
   await shot(ana, 'lobby')
   await ana.locator('#begin').tap()
 
   const [first, second] = await question()
+  assert.equal(await bea.locator('#sourceLink').getAttribute('href'), null)
   await shot(bea, 'board')
   await answer(bea, first[0])
   await expectPoints('#pot', first[1])
@@ -71,6 +80,12 @@ try {
   await answer(ana, second[0])
   let score = first[1] + second[1]
   await expectPoints('#score0', score)
+  if (pack === 'encuestas') {
+    const survey = mazos.encuestas[0]
+    assert.equal(await ana.locator('#sourceLink').getAttribute('href'), survey.fuente.url)
+    assert.deepEqual(await bea.locator('#slots small').allTextContents(), survey.percentages.map(n => n.toLocaleString('es-ES') + ' %'))
+    await shot(ana, 'survey')
+  } else assert.ok(await ana.locator('#source').isHidden())
   console.log('Primer turno, tres fallos y robo sincronizados')
 
   await ana.reload({ waitUntil: 'domcontentloaded' })
