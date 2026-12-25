@@ -1,4 +1,4 @@
-import { initial, press, next, reset, cleanName, register } from './queue.js?v=2'
+import { initial, press, next, reset, cleanName, register, setHostName } from './queue.js?v=3'
 
 const $ = id => document.getElementById(id)
 const params = new URLSearchParams(location.search)
@@ -15,7 +15,7 @@ let name = ''
 let peer, link, retry, pending, lastSeen
 let ready = false
 const clients = new Map()
-const hostName = 'Presentador'
+const preferredName = 'buzzer:presenterName'
 let locked = false
 
 function status(text, connected = false) {
@@ -33,7 +33,8 @@ function game() {
   $('game').hidden = false
   $('host').hidden = !hosting
   $('player').hidden = hosting
-  $('role').textContent = hosting ? 'Presentador' : name
+  $('editName').hidden = !hosting
+  $('role').textContent = name
   render()
   keepAwake()
 }
@@ -58,7 +59,19 @@ function row(player, values, style) {
 }
 
 function render() {
-  const { order, cursor, round, scores = [], results = [], closed } = state
+  const { order, cursor, round, scores = [], results = [], closed, hostName, online = [] } = state
+  $('rosterBox').hidden = !online.length
+  $('online').textContent = online.length
+  $('roster').replaceChildren(...online.map(player => {
+    const item = document.createElement('li')
+    item.dataset.name = player
+    item.textContent = player
+    if (player === hostName) {
+      item.className = 'presenter'
+      if (player !== 'Presentador') item.textContent += ' · Presentador'
+    }
+    return item
+  }))
   $('round').textContent = 'Pregunta ' + round
   $('total').textContent = order.length
   $('empty').hidden = !!order.length
@@ -66,6 +79,7 @@ function render() {
   const ranking = [...scores].sort((a, b) => b.points - a.points)
   $('scores').replaceChildren(...ranking.map(({ name: player, points }, index) => {
     const item = row(player, [index + 1, player, points], player === (hosting ? hostName : name) ? 'own' : '')
+    if (player === hostName && player !== 'Presentador') item.classList.add('presenter')
     item.dataset.points = points
     item.lastChild.className = points < 0 ? 'negative' : points > 0 ? 'positive' : ''
     return item
@@ -78,6 +92,8 @@ function render() {
     return row(player, [index + 1, player, label], style)
   }))
   if (hosting) {
+    $('role').textContent = hostName
+    $('hostBuzz').textContent = 'Pulsar como ' + hostName
     for (const id of ['next', 'correct', 'wrong']) {
       $(id).disabled = locked || closed || !order[cursor]
     }
@@ -99,6 +115,7 @@ function render() {
 }
 
 function broadcast() {
+  state.online = [state.hostName, ...Array.from(clients.values(), conn => conn.player)]
   sessionStorage.setItem(hostKey, JSON.stringify(state))
   render()
   for (const conn of clients.values()) {
@@ -106,16 +123,11 @@ function broadcast() {
   }
 }
 
-function showPlayers() {
-  const names = [...clients.values()].map(conn => conn.player)
-  $('online').textContent = names.length ? 'Jugadores conectados · ' + names.length : 'Esperando jugadores…'
-}
-
 function accept(conn) {
   const remove = () => {
     if (clients.get(conn.idKey) === conn) {
       clients.delete(conn.idKey)
-      showPlayers()
+      broadcast()
     }
   }
   conn.on('close', remove)
@@ -125,7 +137,7 @@ function accept(conn) {
     const key = player.toLocaleLowerCase('es')
     if (!player || !conn.metadata?.token) return conn.close()
     const previous = clients.get(key)
-    if (key === hostName.toLowerCase() || (previous && previous.metadata.token !== conn.metadata.token)) {
+    if (key === state.hostName.toLocaleLowerCase('es') || (previous && previous.metadata.token !== conn.metadata.token)) {
       conn.send({ type: 'taken' })
       setTimeout(() => conn.close(), 800)
       return
@@ -134,7 +146,6 @@ function accept(conn) {
     conn.idKey = key
     clients.set(key, conn)
     previous?.close()
-    showPlayers()
     broadcast()
     conn.on('data', msg => {
       if (clients.get(key) !== conn) return
@@ -166,9 +177,28 @@ function showInvite() {
 function startHost() {
   state = { ...initial(), ...JSON.parse(sessionStorage.getItem(hostKey)) }
   for (const player of state.order) register(state, player)
+  setHostName(state, state.hostName || 'Presentador')
   $('room').textContent = code
   game()
-  showPlayers()
+  broadcast()
+  $('editName').onclick = () => {
+    $('hostName').value = state.hostName
+    $('nameError').textContent = ''
+    $('nameDialog').showModal()
+    $('hostName').select()
+  }
+  $('cancelName').onclick = () => $('nameDialog').close()
+  $('editHost').onsubmit = event => {
+    event.preventDefault()
+    const value = cleanName($('hostName').value)
+    if (!setHostName(state, value)) {
+      $('nameError').textContent = value ? 'Ya hay un jugador con ese nombre.' : 'Escribe tu nombre.'
+      return
+    }
+    localStorage.setItem(preferredName, value)
+    $('nameDialog').close()
+    broadcast()
+  }
   for (const [id, points] of [['correct', 1], ['wrong', -1], ['next', 0]]) {
     $(id).onclick = () => {
       if (locked || !next(state, points)) return
@@ -178,7 +208,7 @@ function startHost() {
       setTimeout(() => { locked = false; render() }, 400)
     }
   }
-  const hostBuzz = () => { if (press(state, hostName, state.round)) broadcast() }
+  const hostBuzz = () => { if (press(state, state.hostName, state.round)) broadcast() }
   $('hostBuzz').onpointerdown = e => { if (e.button === 0) hostBuzz() }
   $('hostBuzz').onclick = hostBuzz
   $('reset').onclick = () => { reset(state); broadcast() }
@@ -287,9 +317,14 @@ function buzz() {
 }
 $('buzz').onpointerdown = e => { if (e.button === 0) buzz() }
 $('buzz').onclick = buzz
-$('create').onclick = () => {
+$('createName').value = localStorage.getItem(preferredName) || ''
+$('hostOption').onsubmit = event => {
+  event.preventDefault()
+  const chosen = cleanName($('createName').value)
+  setHostName(state, chosen || 'Presentador')
+  localStorage.setItem(preferredName, chosen)
   const id = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => alphabet[b % alphabet.length]).join('')
-  sessionStorage.setItem('host:' + id, JSON.stringify(initial()))
+  sessionStorage.setItem('host:' + id, JSON.stringify(state))
   location.assign('?s=' + id + '&presentar')
 }
 $('form').onsubmit = e => {

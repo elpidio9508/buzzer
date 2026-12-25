@@ -45,10 +45,12 @@ const shot = (page, name) => page.screenshot({ path: `.tmp/${name}.png`, fullPag
 
 try {
   const host = await openPage('Presentador', baseURL)
+  await host.locator('#createName').fill('María')
   await host.locator('#create').click()
   const invite = host.locator('#invite[href]:not([href=""]):not([href="#"])')
   await invite.waitFor({ state: 'attached' })
   const url = await invite.evaluate(link => link.href)
+  assert.match(await host.locator('#role').innerText(), /María/)
   await shot(host, 'host')
   console.log('Sala creada')
   const players = await Promise.all(names.map(async name => {
@@ -59,6 +61,10 @@ try {
     return page
   }))
   const all = [host, ...players]
+  const initialScores = ['María', ...names].map(name => [name, 0])
+  await Promise.all(all.map(page => expectScores(page, initialScores)))
+  const roster = page => page.locator('#roster li').evaluateAll(items => items.map(item => item.dataset.name).sort())
+  for (const page of all) assert.deepEqual(await roster(page), ['María', ...names].sort())
   console.log('10 móviles conectados')
   await shot(players[0], 'buzzer')
 
@@ -115,15 +121,38 @@ try {
   await host.reload({ waitUntil: 'domcontentloaded' })
   await invite.waitFor({ state: 'attached' })
   assert.equal(await invite.evaluate(link => link.href), url)
-  await expectScores(host, scores)
+  assert.match(await host.locator('#role').innerText(), /María/)
+  await expectScores(host, [...scores, ['María', 0]])
   await host.locator('#reset').click()
   await Promise.all(players.map(ready))
   await Promise.all(all.map(page => expectQueue(page, [], -1)))
   await Promise.all(all.map(page => expectScores(page, scores)))
   await host.locator('#hostBuzz').click()
-  await Promise.all(all.map(page => expectQueue(page, ['Presentador'], 0)))
-  assert.deepEqual(errors, [])
+  await Promise.all(all.map(page => expectQueue(page, ['María'], 0)))
   console.log('Marcador conservado tras recargar y reiniciar. Presentador en turno desde su ventana')
+
+  await host.locator('#correct').click()
+  await Promise.all(all.map(page => expectScores(page, [['María', 1]])))
+  await host.locator('#editName').click()
+  await host.locator('#hostName').fill('María José')
+  await host.locator('#saveName').click()
+  await Promise.all(all.map(async page => {
+    await expectQueue(page, ['María José'], -1)
+    await expectScores(page, [...scores, ['María José', 1]])
+    const listed = await page.locator('#scores li').evaluateAll(items => items.map(item => item.dataset.name))
+    assert.deepEqual(listed.sort(), ['María José', ...names].sort())
+    assert.deepEqual(await roster(page), ['María José', ...names].sort())
+  }))
+  assert.match(await host.locator('#role').innerText(), /María José/)
+  await shot(host, 'named')
+  await players[0].close()
+  await host.waitForFunction(() => document.querySelectorAll('#roster li').length === 10)
+  assert.deepEqual(await roster(host), ['María José', ...names.slice(1)].sort())
+  await expectScores(host, scores)
+  await host.setViewportSize({ width: 375, height: 812 })
+  await shot(host, 'host-mobile')
+  assert.deepEqual(errors, [])
+  console.log('Nombre actualizado en las 11 sesiones sin duplicar la puntuación del presentador')
 } catch (error) {
   const pages = browser.contexts().flatMap(context => context.pages())
   await Promise.allSettled(pages.map(async (page, i) => {

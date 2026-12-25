@@ -17,6 +17,18 @@ export function cleanName(input) {
   return name.length <= 20 && !/\p{Cc}/u.test(name) ? name : ''
 }
 
+export function setHostName(state, input) {
+  const name = cleanName(input)
+  if (!name) return false
+  const previous = state.hostName || 'Presentador'
+  const key = name.toLocaleLowerCase('es')
+  if (state.scores.some(entry => entry.name !== previous && entry.name.toLocaleLowerCase('es') === key)) return false
+  register(state, previous).name = name
+  state.order = state.order.map(player => player === previous ? name : player)
+  state.hostName = name
+  return true
+}
+
 export function press(state, name, round) {
   if (state.closed || round !== state.round) return false
   const clean = cleanName(name)

@@ -1,6 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, press, next, reset, cleanName, register } from '../docs/queue.js'
+import { initial, press, next, reset, cleanName, register, setHostName } from '../docs/queue.js'
+
+test('renombrar al presentador de una sala abierta conserva el turno y los puntos', () => {
+  const state = initial()
+  press(state, 'Presentador', 1)
+  next(state, 1)
+  reset(state)
+  press(state, 'Leo', 2)
+  press(state, 'Presentador', 2)
+  next(state, -1)
+  assert.equal(setHostName(state, ' leo '), false)
+  assert.equal(setHostName(state, '  '), false)
+  assert.equal(setHostName(state, '  Lucía '), true)
+  assert.equal(state.order[state.cursor], 'Lucía')
+  assert.equal(press(state, 'Lucía', 2), false)
+  assert.deepEqual(state.scores, [{ name: 'Lucía', points: 1 }, { name: 'Leo', points: -1 }])
+})
 
 test('normaliza el apodo y rechaza entradas inválidas', () => {
   assert.equal(cleanName('  Mari\u0301a  \t José '), 'María José')
